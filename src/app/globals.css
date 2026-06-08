@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-white text-gray-900 antialiased;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center rounded-xl bg-ethiopia-green px-6 py-3 font-semibold text-white shadow-sm transition-all hover:bg-green-700 hover:shadow-md active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center rounded-xl border-2 border-ethiopia-green px-6 py-3 font-semibold text-ethiopia-green transition-all hover:bg-ethiopia-green hover:text-white active:scale-[0.98];
+  }
+
+  .btn-danger {
+    @apply inline-flex items-center justify-center rounded-xl bg-ethiopia-red px-4 py-2 text-sm font-semibold text-white transition-all hover:bg-red-700 active:scale-[0.98];
+  }
+
+  .input-field {
+    @apply w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-gray-900 outline-none transition-all placeholder:text-gray-400 focus:border-ethiopia-green focus:ring-2 focus:ring-ethiopia-green/20;
+  }
+
+  .card {
+    @apply rounded-2xl bg-white shadow-card transition-shadow hover:shadow-card-hover;
+  }
+
+  .card-premium {
+    @apply rounded-2xl border border-gray-100 bg-white shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-card-hover;
+  }
+}
