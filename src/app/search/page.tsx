@@ -1,24 +1,53 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import PropertyCard from "@/components/PropertyCard";
 import SearchBar from "@/components/SearchBar";
-import { searchProperties } from "@/data/mockData";
+import { supabase } from "@/lib/supabase";
 import { SlidersHorizontal } from "lucide-react";
 
-function SearchResults() {
-  const searchParams = useSearchParams();
-  const query = searchParams.get("q") || "";
-  const city = searchParams.get("city") || "";
-  const guests = searchParams.get("guests") || "";
+interface SearchPageProps {
+  searchParams: Promise<{ q?: string; city?: string; guests?: string }>;
+}
 
-  const results = searchProperties(query, city).filter((p) => {
-    if (guests && parseInt(guests) > 0) {
-      return p.maxGuests >= parseInt(guests);
-    }
-    return true;
-  });
+export default async function SearchPage({ searchParams }: SearchPageProps) {
+  const { q: query, city, guests } = await searchParams;
+
+  // Fetch all properties from Supabase
+  const { data: propertiesData, error } = await supabase
+    .from("properties")
+    .select("*");
+
+  // Debug: Log the raw data from Supabase
+  console.log("Supabase query result:", { propertiesData, error });
+  console.log("Number of properties from Supabase:", propertiesData?.length || 0);
+
+  // Convert database results to Property interface
+  const properties = (propertiesData || []).map((item) => ({
+    id: item.id,
+    title: item.title || item.description || "Untitled Property",
+    location: item.location || item.address || item.city || "Unknown Location",
+    city: item.city || "Unknown City",
+    description: item.description || "",
+    pricePerNight: item.price_per_night || 0,
+    rating: item.rating || 4.5,
+    reviewCount: item.review_count || 0,
+    images: item.images || [item.image_url],
+    amenities: item.amenities || [],
+    hostId: item.host_id || item.hostId || "unknown",
+    hostName: item.host_name || item.hostName || "Unknown Host",
+    maxGuests: item.max_guests || item.maxGuests || 2,
+    bedrooms: item.bedrooms || 1,
+    bathrooms: item.bathrooms || 1,
+    featured: item.featured || false,
+  }));
+
+  // Debug: Log mapped properties
+  console.log("Mapped properties:", properties);
+  console.log("Search params:", { query, city, guests });
+
+  // Temporarily show all properties without filtering to debug
+  const results = properties;
+
+  // Debug: Log results count
+  console.log("Results count:", results.length);
 
   const locationLabel = city
     ? city.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
@@ -27,7 +56,7 @@ function SearchResults() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8">
-        <SearchBar variant="compact" defaultCity={query || city.replace(/-/g, " ")} />
+        <SearchBar variant="compact" defaultCity={query || city?.replace(/-/g, " ") || ""} />
       </div>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -60,19 +89,5 @@ function SearchResults() {
         </div>
       )}
     </div>
-  );
-}
-
-export default function SearchPage() {
-  return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-ethiopia-green border-t-transparent" />
-        </div>
-      }
-    >
-      <SearchResults />
-    </Suspense>
   );
 }

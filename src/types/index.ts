@@ -15,6 +15,12 @@ export interface Property {
   bedrooms: number;
   bathrooms: number;
   featured?: boolean;
+  hostVerified?: boolean;
+  safetyChecked?: boolean;
+  reportCount?: number;
+  isActive?: boolean;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface Destination {
@@ -38,4 +44,22 @@ export interface AdminStats {
   totalListings: number;
   totalBookings: number;
   totalRevenue: number;
+}
+
+export interface Payout {
+  id: string;
+  booking_id: string;
+  property_id: string;
+  host_id: string;
+  booking_revenue: number;
+  platform_fee: number;
+  host_earnings: number;
+  status: "pending" | "processing" | "completed" | "failed";
+  payout_reference?: string | null;
+  paid_at?: string | null;
+  created_at: string;
+  updated_at?: string;
+  properties?: {
+    title?: string;
+  } | null;
 }

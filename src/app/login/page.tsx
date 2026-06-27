@@ -2,16 +2,38 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert("Login functionality will be connected to a backend soon!");
+    setError("");
+    setLoading(true);
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) throw error;
+
+      router.push("/");
+      router.refresh();
+    } catch (error: any) {
+      setError(error.message || "Failed to log in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -23,6 +45,11 @@ export default function LoginPage() {
         </div>
 
         <div className="card p-8">
+          {error && (
+            <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 border border-red-200">
+              {error}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="mb-2 block text-sm font-medium text-gray-700">
@@ -77,8 +104,8 @@ export default function LoginPage() {
               </a>
             </div>
 
-            <button type="submit" className="btn-primary w-full">
-              Log in
+            <button type="submit" className="btn-primary w-full" disabled={loading}>
+              {loading ? "Logging in..." : "Log in"}
             </button>
           </form>
 

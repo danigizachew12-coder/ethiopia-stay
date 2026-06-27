@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Mail, Lock, User, Eye, EyeOff } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 export default function RegisterPage() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -13,14 +16,64 @@ export default function RegisterPage() {
     confirmPassword: "",
     role: "guest",
   });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords do not match!");
+      setError("Passwords do not match!");
       return;
     }
-    alert("Registration functionality will be connected to a backend soon!");
+
+    setLoading(true);
+
+    try {
+      // Sign up user with Supabase
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: formData.email,
+        password: formData.password,
+        options: {
+          data: {
+            full_name: formData.name,
+          },
+        },
+      });
+
+      if (authError) throw authError;
+
+      if (authData.user) {
+        // Create user profile in user_profiles table
+        const profileData = {
+          id: authData.user.id,
+          full_name: formData.name,
+          email: formData.email,
+          role: formData.role,
+        };
+
+        console.log("Profile insert data:", profileData);
+
+        const { error: profileError } = await supabase
+          .from("user_profiles")
+          .insert([profileData]);
+
+        if (profileError) {
+          console.log("Supabase profile error:", profileError);
+          setError(`Profile creation failed: ${profileError.message}`);
+          setLoading(false);
+          return;
+        }
+
+        router.push("/");
+        router.refresh();
+      }
+    } catch (error: any) {
+      setError(error.message || "Failed to create account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -32,6 +85,11 @@ export default function RegisterPage() {
         </div>
 
         <div className="card p-8">
+          {error && (
+            <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800 border border-red-200">
+              {error}
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label htmlFor="name" className="mb-2 block text-sm font-medium text-gray-700">
@@ -144,8 +202,8 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <button type="submit" className="btn-primary w-full">
-              Create account
+            <button type="submit" className="btn-primary w-full" disabled={loading}>
+              {loading ? "Creating account..." : "Create account"}
             </button>
           </form>
 

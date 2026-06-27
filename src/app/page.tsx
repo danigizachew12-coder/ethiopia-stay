@@ -4,7 +4,15 @@ import { Shield, Award, Headphones } from "lucide-react";
 import SearchBar from "@/components/SearchBar";
 import PropertyCard from "@/components/PropertyCard";
 import DestinationCard from "@/components/DestinationCard";
-import { destinations, getFeaturedProperties } from "@/data/mockData";
+import { destinations } from "@/data/mockData";
+import { supabase } from "@/lib/supabase";
+import { buildMetadata } from "@/lib/seo";
+
+export const metadata = buildMetadata({
+  title: "Discover unique stays across Ethiopia",
+  description: "Find curated stays, guesthouses, and apartments across Ethiopia with secure booking and flexible search.",
+  path: "/",
+});
 
 const trustBadges = [
   { icon: Shield, label: "Verified Listings", desc: "Every property personally reviewed" },
@@ -12,8 +20,28 @@ const trustBadges = [
   { icon: Headphones, label: "24/7 Support", desc: "Local team ready to help" },
 ];
 
-export default function HomePage() {
-  const featured = getFeaturedProperties();
+export default async function HomePage() {
+  const { data: featured } = await supabase
+  .from("properties")
+  .select("*");
+  const properties = (featured || []).map((item) => ({
+    id: item.id,
+    title: item.title || item.description || "Untitled Property",
+    location: item.location || item.address || item.city || "Unknown Location",
+    city: item.city || "Unknown City",
+    description: item.description || "",
+    pricePerNight: item.price_per_night || 0,
+    rating: item.rating || 4.5,
+    reviewCount: item.review_count || 0,
+    images: Array.isArray(item.images) ? item.images : (item.image_url ? [item.image_url] : ["https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800&q=80"]),
+    amenities: Array.isArray(item.amenities) ? item.amenities : [],
+    hostId: item.host_id || "unknown",
+    hostName: item.host_name || "Unknown Host",
+    maxGuests: item.max_guests || 2,
+    bedrooms: item.bedrooms || 1,
+    bathrooms: item.bathrooms || 1,
+    featured: item.featured || false,
+  }));
 
   return (
     <>
@@ -102,9 +130,9 @@ export default function HomePage() {
         </div>
 
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((property) => (
-            <PropertyCard key={property.id} property={property} variant="featured" />
-          ))}
+        {properties.map((property) => (
+  <PropertyCard key={property.id} property={property} />
+))}
         </div>
       </section>
 

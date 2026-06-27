@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Star, MapPin } from "lucide-react";
+import { Star, MapPin, Check } from "lucide-react";
 import { Property } from "@/types";
 
 interface PropertyCardProps {
@@ -34,9 +34,23 @@ export default function PropertyCard({ property, variant = "default" }: Property
             <h3 className="line-clamp-2 text-base font-semibold leading-snug text-gray-900 transition-colors group-hover:text-ethiopia-green">
               {property.title}
             </h3>
-            <div className="flex shrink-0 items-center gap-1 rounded-lg bg-gray-50 px-2 py-1">
-              <Star className="h-3.5 w-3.5 fill-ethiopia-yellow text-ethiopia-yellow" />
-              <span className="text-sm font-semibold text-gray-900">{property.rating}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              {property.hostVerified && (
+                <div className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+                  <Check className="h-3 w-3" />
+                  Verified Host
+                </div>
+              )}
+              {property.safetyChecked && (
+                <div className="flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                  <Check className="h-3 w-3" />
+                  Safe Stay
+                </div>
+              )}
+              <div className="flex items-center gap-1 rounded-lg bg-gray-50 px-2 py-1">
+                <Star className="h-3.5 w-3.5 fill-ethiopia-yellow text-ethiopia-yellow" />
+                <span className="text-sm font-semibold text-gray-900">{property.rating}</span>
+              </div>
             </div>
           </div>
 

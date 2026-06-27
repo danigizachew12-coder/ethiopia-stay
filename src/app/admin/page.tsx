@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
   Users,
@@ -10,6 +11,8 @@ import {
   Trash2,
   Shield,
   Search,
+  CheckCircle2,
+  Clock3,
 } from "lucide-react";
 import StatCard from "@/components/StatCard";
 import {
@@ -17,16 +20,59 @@ import {
   properties as initialProperties,
   adminStats,
 } from "@/data/mockData";
-import { User, Property } from "@/types";
+import { User, Property, Payout } from "@/types";
+import { supabase } from "@/lib/supabase";
+import { syncPayoutsFromBookings, updatePayoutStatus } from "@/lib/payouts";
 
-type Tab = "overview" | "users" | "listings";
+type Tab = "overview" | "users" | "listings" | "payouts";
 
 export default function AdminDashboard() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [userList, setUserList] = useState<User[]>(initialUsers);
   const [listingList, setListingList] = useState<Property[]>(initialProperties);
+  const [payouts, setPayouts] = useState<Payout[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [listingSearch, setListingSearch] = useState("");
+
+  useEffect(() => {
+    async function checkAuth() {
+      const { data: { session } } = await supabase.auth.getSession();
+
+      if (!session) {
+        router.push("/login");
+        return;
+      }
+
+      // Check if user has admin role
+      const { data: userProfile } = await supabase
+        .from("user_profiles")
+        .select("role")
+        .eq("id", session.user.id)
+        .single();
+
+      if (!userProfile || userProfile.role !== "admin") {
+        router.push("/");
+        return;
+      }
+
+      try {
+        const syncedPayouts = await syncPayoutsFromBookings(supabase);
+        setPayouts(syncedPayouts as Payout[]);
+      } catch (error) {
+        console.error("Error syncing payouts:", error);
+      }
+
+      setLoading(false);
+    }
+
+    checkAuth();
+  }, [router]);
+
+  if (loading) {
+    return <div className="flex min-h-screen items-center justify-center">Loading...</div>;
+  }
 
   const filteredUsers = userList.filter(
     (u) =>
@@ -52,12 +98,23 @@ export default function AdminDashboard() {
     { id: "overview", label: "Overview" },
     { id: "users", label: "Manage Users" },
     { id: "listings", label: "Manage Listings" },
+    { id: "payouts", label: "Manage Payouts" },
   ];
 
   const roleBadgeColor = {
     guest: "bg-blue-100 text-blue-700",
     host: "bg-green-100 text-ethiopia-green",
     admin: "bg-red-100 text-ethiopia-red",
+  };
+
+  const handlePayoutStatusChange = async (payoutId: string, status: "pending" | "processing" | "completed" | "failed") => {
+    try {
+      await updatePayoutStatus(supabase, payoutId, status);
+      const syncedPayouts = await syncPayoutsFromBookings(supabase);
+      setPayouts(syncedPayouts as Payout[]);
+    } catch (error) {
+      console.error("Error updating payout status:", error);
+    }
   };
 
   return (
@@ -169,6 +226,55 @@ export default function AdminDashboard() {
                 ))}
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Payouts Tab */}
+      {activeTab === "payouts" && (
+        <div className="card overflow-hidden">
+          <div className="border-b border-gray-200 bg-gray-50 px-6 py-4">
+            <h3 className="font-semibold text-gray-900">Manage payouts</h3>
+            <p className="mt-1 text-sm text-gray-500">Review booking revenue, platform fees, and host earnings.</p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-gray-200 bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Property</th>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Revenue</th>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Fee</th>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Host Earnings</th>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Status</th>
+                  <th className="px-6 py-3 font-semibold text-gray-900">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {payouts.map((payout) => (
+                  <tr key={payout.id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4">
+                      <div className="font-medium text-gray-900">{payout.properties?.title || "Property"}</div>
+                      <div className="text-xs text-gray-500">{payout.booking_id}</div>
+                    </td>
+                    <td className="px-6 py-4 text-gray-700">${Number(payout.booking_revenue || 0).toFixed(2)}</td>
+                    <td className="px-6 py-4 text-gray-700">${Number(payout.platform_fee || 0).toFixed(2)}</td>
+                    <td className="px-6 py-4 font-semibold text-ethiopia-green">${Number(payout.host_earnings || 0).toFixed(2)}</td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ${payout.status === "completed" ? "bg-green-100 text-green-700" : payout.status === "processing" ? "bg-blue-100 text-blue-700" : "bg-yellow-100 text-yellow-700"}`}>
+                        {payout.status === "completed" ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
+                        {payout.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap gap-2">
+                        <button onClick={() => handlePayoutStatusChange(payout.id, "completed")} className="rounded-lg border border-green-200 px-3 py-1.5 text-xs font-medium text-green-700 hover:bg-green-50">Mark paid</button>
+                        <button onClick={() => handlePayoutStatusChange(payout.id, "pending")} className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">Pending</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
